@@ -1,0 +1,24 @@
+name: Dart checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test example
+      - run: dart analyze --fatal-infos
+      - run: dart test --reporter expanded
+      - run: dart run example/quick_start.dart
+      - name: Resume a job in a second process
+        run: |
+          dart run example/resume_job.dart start "$RUNNER_TEMP/demo.job.json"
+          dart run example/resume_job.dart resume "$RUNNER_TEMP/demo.job.json"
