@@ -1,8 +1,14 @@
-# ![Dart Speech Bridge](assets/banner.png)
+# Dart Speech Bridge
 
-[简体中文](README.zh-CN.md) · [Examples](example/) · [Security](SECURITY.md) · [Logo](assets/logo.png) · [Joe Lee / LZQ AI](https://lzqai.com/)
+[简体中文](README.zh-CN.md) · [Project on lzqai.com](https://lzqai.com/en/projects/dart-speech-bridge/) · [Examples](example/) · [Security](SECURITY.md) · [Logo](assets/logo.png) · [Joe Lee (李洲权) · LZQ AI](https://lzqai.com/)
 
-Transcribe a recording, keep speaker turns and timestamps, then translate the conversation line by line. A small Dart package for meeting notes, bilingual transcripts and voice journals.
+**Build bilingual transcripts that keep each translation with the right speaker and timestamp.**
+
+Dart Speech Bridge is a pure Dart SDK by Joe Lee for meeting notes, subtitles and voice journals. Transcribe a recording with Deepgram or AssemblyAI, then translate the segments with Azure Translator or Gemini. Match translations by segment ID so a blank line doesn't shift the rest of the conversation.
+
+[Try a two-speaker meeting](example/quick_start.dart) or [resume a saved transcription job](example/resume_job.dart). Both demos run offline with simulated responses. Real transcription and translation use the providers you configure.
+
+![Dart Speech Bridge banner](assets/banner.png)
 
 **[v0.1.0](https://github.com/lzqai/dart-speech-bridge/releases/tag/v0.1.0)** · [MIT](LICENSE) · Dart ^3.13.0 · One runtime dependency (`http`) · No Flutter dependency
 

@@ -1,8 +1,14 @@
-# ![Dart Speech Bridge](assets/banner.png)
+# Dart Speech Bridge
 
-[English](README.md) · [示例代码](example/) · [安全说明](SECURITY.md) · [项目标志](assets/logo.png) · [Joe Lee 李洲权 / LZQ AI](https://lzqai.com/)
+[English](README.md) · [官网项目介绍 · lzqai.com](https://lzqai.com/projects/dart-speech-bridge/) · [示例代码](example/) · [安全说明](SECURITY.md) · [项目标志](assets/logo.png) · [李洲权 Joe Lee · LZQ AI](https://lzqai.com/)
 
-用 Dart 把录音转成带时间和说话人的文字，再逐段翻译。适合开发会议记录、双语字幕和语音笔记应用。
+**把录音转成双语文字，让每句译文都能对上原来的说话人和时间。**
+
+Dart Speech Bridge 是李洲权开发的纯 Dart SDK，适合做会议记录、双语字幕和语音笔记。先用 Deepgram 或 AssemblyAI 转写录音，再用 Azure Translator 或 Gemini 逐段翻译。原文和译文按分段编号配对，中间有一行空白，后面的译文也能对上原句。
+
+可以先试试[两人会议的双语转写](example/quick_start.dart)，或看[程序重启后怎样凭任务号继续查询](example/resume_job.dart)。两个示例都用模拟数据离线运行。处理真实录音时，需要配置相应的云服务。
+
+![Dart Speech Bridge 项目横幅](assets/banner.png)
 
 **[v0.1.0](https://github.com/lzqai/dart-speech-bridge/releases/tag/v0.1.0)** · [MIT](LICENSE) · Dart ^3.13.0 · 运行时只依赖 `http` · 无需 Flutter
 
