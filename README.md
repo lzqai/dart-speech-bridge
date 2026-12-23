@@ -37,6 +37,8 @@ Friday afternoon.
 
 [Quick start](example/quick_start.dart) matches each translation to the original segment ID. Timing and speaker labels stay with the transcript. Blank lines retain their positions.
 
+Insert a blank cue at 2 seconds and a translation can slip into the wrong line. [See how to keep “Friday afternoon” at 3 seconds in a bilingual transcript](https://lzqai.com/en/blog/align-bilingual-subtitles-dart/).
+
 ## Pick a provider
 
 | Adapter | Operation | What the caller handles |

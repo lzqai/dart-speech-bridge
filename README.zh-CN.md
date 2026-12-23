@@ -37,6 +37,8 @@ Friday afternoon.
 
 [快速体验](example/quick_start.dart) 通过分段编号将译文配回原文。说话人和时间戳取自转写结果，空白段保留原位置。
 
+在第 2 秒插入一行空字幕，为什么「周五下午」可能提前一秒出现？[双语字幕对齐教程](https://lzqai.com/blog/align-bilingual-subtitles-dart/)用上面的两句对话，演示怎样让回答留在第 3 秒。
+
 ## 选择服务商
 
 | 适配器 | 能力 | 应用需要处理的事 |
