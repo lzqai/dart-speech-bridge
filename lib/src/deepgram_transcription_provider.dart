@@ -198,7 +198,7 @@ class DeepgramTranscriptionProvider implements TranscriptionProvider {
         if (words.isNotEmpty) {
           for (final entry in words) {
             final word = _object(entry);
-            append(word, _text(word['punctuated_word'] ?? word['word']));
+            append(word, _wordText(word));
           }
           continue;
         }
@@ -253,6 +253,16 @@ class DeepgramTranscriptionProvider implements TranscriptionProvider {
       throw const FormatException();
     }
     return value.trim();
+  }
+
+  static String _wordText(Map<String, dynamic> word) {
+    final punctuated = word['punctuated_word'];
+    if (punctuated != null) {
+      if (punctuated is! String) throw const FormatException();
+      final text = punctuated.trim();
+      if (text.isNotEmpty) return text;
+    }
+    return _text(word['word']);
   }
 
   static String? _speaker(Object? value) {

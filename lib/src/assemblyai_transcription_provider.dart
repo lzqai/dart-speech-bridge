@@ -146,7 +146,19 @@ class AssemblyAiTranscriptionProvider implements TranscriptionProvider {
     try {
       response = await _client
           .send(request)
-          .then(http.Response.fromStream)
+          .then<http.Response>((response) {
+            final status = response.statusCode;
+            if (status >= 200 && status < 300) {
+              return http.Response.fromStream(response);
+            }
+            // A failed or stalled error body must not mask a known status.
+            try {
+              response.stream.listen(null).cancel().ignore();
+            } on Object {
+              // A custom transport can also throw synchronously on listen.
+            }
+            return http.Response('', status);
+          })
           .timeout(_timeout);
     } on TimeoutException {
       // A local timeout cannot prove that the remote job was not created.

@@ -73,13 +73,16 @@ class AzureTranslationProvider implements TranslationProvider {
     // produce an already billed prefix followed by a local size rejection.
     final plan = _plan(segments);
     final endpoint = await _translationEndpoint();
+    if (_closed) throw const ProviderFailure('unavailable');
     if (plan.batches.isNotEmpty) {
       final key = await _configuration(_apiKey);
+      if (_closed) throw const ProviderFailure('unavailable');
       if (key.isEmpty) throw const ProviderFailure('missing_key');
       if (key.contains('\r') || key.contains('\n')) {
         throw const ProviderFailure('auth');
       }
       final region = (await _configuration(_region)).toLowerCase();
+      if (_closed) throw const ProviderFailure('unavailable');
       if (region.isNotEmpty && !RegExp(r'^[a-z0-9-]+$').hasMatch(region)) {
         throw const ProviderFailure('invalid_request');
       }
@@ -109,22 +112,25 @@ class AzureTranslationProvider implements TranslationProvider {
   Future<Uri> _translationEndpoint() async {
     final read = _endpoint;
     if (read == null) return Uri.https(_globalHost, '/translate');
+    final String raw;
     try {
-      final raw = await Future<String>.sync(read).timeout(_timeout);
-      final match = _endpointRoot.firstMatch(raw);
-      // `$` may match before a final newline; require the entire raw input.
-      if (match == null || match.end != raw.length) {
-        throw const ProviderFailure('invalid_endpoint');
-      }
-      final host = match.group(1)!.toLowerCase();
-      return Uri.https(
-        host,
-        host == _globalHost ? '/translate' : '/translator/text/v3.0/translate',
-      );
+      raw = await Future<String>.sync(read).timeout(_timeout);
     } on Object {
+      if (_closed) throw const ProviderFailure('unavailable');
       // Never expose the raw URL or callback exception, or read the key first.
       throw const ProviderFailure('invalid_endpoint');
     }
+    if (_closed) throw const ProviderFailure('unavailable');
+    final match = _endpointRoot.firstMatch(raw);
+    // `$` may match before a final newline; require the entire raw input.
+    if (match == null || match.end != raw.length) {
+      throw const ProviderFailure('invalid_endpoint');
+    }
+    final host = match.group(1)!.toLowerCase();
+    return Uri.https(
+      host,
+      host == _globalHost ? '/translate' : '/translator/text/v3.0/translate',
+    );
   }
 
   static String _language(String value) {
@@ -135,10 +141,11 @@ class AzureTranslationProvider implements TranslationProvider {
     return language;
   }
 
-  static Future<String> _configuration(Future<String> Function() read) async {
+  Future<String> _configuration(Future<String> Function() read) async {
     try {
       return (await Future<String>.sync(read).timeout(_timeout)).trim();
     } on TimeoutException {
+      if (_closed) throw const ProviderFailure('unavailable');
       throw const ProviderFailure('timeout', retryable: true);
     } on Object {
       // Credential readers can include secret contents in their exceptions.
