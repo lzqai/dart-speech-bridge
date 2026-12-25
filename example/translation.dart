@@ -1,6 +1,6 @@
 import 'package:speech_bridge/speech_bridge.dart';
 
-/// Discard the response if the user edited the source while it was in flight.
+/// Discard the response or [ProviderFailure] if the source changed in flight.
 /// For persistent stores, compare versions again in the write transaction.
 Future<TranslationResult?> translateCurrent({
   required TranslationProvider provider,
@@ -8,6 +8,12 @@ Future<TranslationResult?> translateCurrent({
   required String Function() currentVersion,
 }) async {
   if (request.sourceVersion != currentVersion()) return null;
-  final result = await provider.translate(request);
+  final TranslationResult result;
+  try {
+    result = await provider.translate(request);
+  } on ProviderFailure {
+    if (request.sourceVersion != currentVersion()) return null;
+    rethrow;
+  }
   return request.sourceVersion == currentVersion() ? result : null;
 }

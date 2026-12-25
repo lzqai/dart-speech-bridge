@@ -54,10 +54,6 @@ class GeminiTranslationProvider implements TranslationProvider {
     if (_closed) throw const ProviderFailure('unavailable');
     // Snapshot before await: caller list mutations cannot alter mapping.
     final plan = _plan(request);
-    final translated = [
-      for (final s in plan.sources)
-        StringBuffer(s.text.trim().isEmpty ? s.text : ''),
-    ];
     if (plan.chunks.isEmpty) {
       return TranslationResult(segments: List.unmodifiable(plan.sources));
     }
@@ -91,7 +87,8 @@ class GeminiTranslationProvider implements TranslationProvider {
         for (final piece in chunk) piece.segment,
       ]);
       for (var i = 0; i < chunk.length; i++) {
-        translated[chunk[i].sourceIndex].write(result[i].text);
+        final piece = chunk[i];
+        plan.parts[piece.sourceIndex][piece.partIndex] = result[i].text;
       }
     }
     return TranslationResult(
@@ -99,7 +96,7 @@ class GeminiTranslationProvider implements TranslationProvider {
         for (var i = 0; i < plan.sources.length; i++)
           TranslationSegment(
             id: plan.sources[i].id,
-            text: translated[i].toString(),
+            text: plan.parts[i].join(),
           ),
       ]),
     );
@@ -143,36 +140,49 @@ class GeminiTranslationProvider implements TranslationProvider {
         throw const ProviderFailure('invalid_request');
       }
     }
+    final parts = <List<String>>[];
     final pieces = <_TranslationPiece>[];
     for (var i = 0; i < sources.length; i++) {
       final source = sources[i];
-      if (source.text.trim().isEmpty) continue;
+      if (source.text.trim().isEmpty) {
+        parts.add([source.text]);
+        continue;
+      }
       final alias = 's$i';
       final whole = _TranslationPiece(
         TranslationSegment(id: alias, text: source.text),
         i,
         alias,
+        0,
       );
       if (utf8.encode(jsonEncode(whole.data)).length <= _maxChunkBytes) {
+        parts.add(['']);
         pieces.add(whole);
         continue;
       }
+      final segmentParts = <String>[];
+      parts.add(segmentParts);
       var part = 0;
       var buffer = StringBuffer();
       var partBytes = 0;
       void flush() {
-        pieces.add(
-          _TranslationPiece(
-            TranslationSegment(
-              id: '${alias}_${part++}',
-              text: buffer.toString(),
-            ),
-            i,
-            alias,
-          ),
-        );
+        final text = buffer.toString();
         buffer = StringBuffer();
         partBytes = 0;
+        if (text.trim().isEmpty) {
+          segmentParts.add(text);
+          return;
+        }
+        final partIndex = segmentParts.length;
+        segmentParts.add('');
+        pieces.add(
+          _TranslationPiece(
+            TranslationSegment(id: '${alias}_${part++}', text: text),
+            i,
+            alias,
+            partIndex,
+          ),
+        );
       }
 
       // Count JSON-escaped UTF-8 bytes; runes never split a surrogate pair.
@@ -207,7 +217,7 @@ class GeminiTranslationProvider implements TranslationProvider {
     if (chunks.length > _maxChunks) {
       throw const ProviderFailure('invalid_request');
     }
-    return _TranslationPlan(sources, chunks);
+    return _TranslationPlan(sources, parts, chunks);
   }
 
   Map<String, Object> _body(
@@ -420,10 +430,11 @@ class GeminiTranslationProvider implements TranslationProvider {
 }
 
 class _TranslationPiece {
-  const new(this.segment, this.sourceIndex, this.sourceId);
+  const new(this.segment, this.sourceIndex, this.sourceId, this.partIndex);
   final TranslationSegment segment;
   final int sourceIndex;
   final String sourceId;
+  final int partIndex;
   Map<String, String> get data => {
     'id': segment.id,
     'text': segment.text,
@@ -432,7 +443,8 @@ class _TranslationPiece {
 }
 
 class _TranslationPlan {
-  const new(this.sources, this.chunks);
+  const new(this.sources, this.parts, this.chunks);
   final List<TranslationSegment> sources;
+  final List<List<String>> parts;
   final List<List<_TranslationPiece>> chunks;
 }

@@ -71,13 +71,9 @@ class AzureTranslationProvider implements TranslationProvider {
     }
     // Preflight every batch before credentials/network: oversized tasks cannot
     // produce an already billed prefix followed by a local size rejection.
-    final batches = _batches(segments);
+    final plan = _plan(segments);
     final endpoint = await _translationEndpoint();
-    final output = [for (final _ in segments) StringBuffer()];
-    for (var i = 0; i < segments.length; i++) {
-      if (segments[i].text.trim().isEmpty) output[i].write(segments[i].text);
-    }
-    if (batches.isNotEmpty) {
+    if (plan.batches.isNotEmpty) {
       final key = await _configuration(_apiKey);
       if (key.isEmpty) throw const ProviderFailure('missing_key');
       if (key.contains('\r') || key.contains('\n')) {
@@ -90,21 +86,22 @@ class AzureTranslationProvider implements TranslationProvider {
       final uri = endpoint.replace(
         queryParameters: {'api-version': '3.0', 'to': target, 'from': ?source},
       );
-      for (final batch in batches) {
+      for (final batch in plan.batches) {
         if (_closed) throw const ProviderFailure('unavailable');
         final response = await _send(uri, key, region, batch);
         if (_closed) throw const ProviderFailure('unavailable');
         if (response.statusCode != 200) _failStatus(response.statusCode);
         final translations = _decode(response, batch.length, target);
         for (var i = 0; i < batch.length; i++) {
-          output[batch[i].segmentIndex].write(translations[i]);
+          final chunk = batch[i];
+          plan.parts[chunk.segmentIndex][chunk.partIndex] = translations[i];
         }
       }
     }
     return TranslationResult(
       segments: List<TranslationSegment>.unmodifiable([
         for (var i = 0; i < segments.length; i++)
-          TranslationSegment(id: segments[i].id, text: output[i].toString()),
+          TranslationSegment(id: segments[i].id, text: plan.parts[i].join()),
       ]),
     );
   }
@@ -149,13 +146,17 @@ class AzureTranslationProvider implements TranslationProvider {
     }
   }
 
-  static List<List<_Chunk>> _batches(List<TranslationSegment> segments) {
+  static _Plan _plan(List<TranslationSegment> segments) {
     final batches = <List<_Chunk>>[];
+    final parts = [for (final _ in segments) <String>[]];
     var batch = <_Chunk>[];
     var characters = 0;
     for (var index = 0; index < segments.length; index++) {
       final text = segments[index].text;
-      if (text.trim().isEmpty) continue;
+      if (text.trim().isEmpty) {
+        parts[index].add(text);
+        continue;
+      }
       var offset = 0;
       while (offset < text.length) {
         var end = offset + _maxCharacters;
@@ -166,6 +167,13 @@ class AzureTranslationProvider implements TranslationProvider {
           end--;
         }
         final part = text.substring(offset, end);
+        final segmentParts = parts[index];
+        final partIndex = segmentParts.length;
+        if (part.trim().isEmpty) {
+          segmentParts.add(part);
+          offset = end;
+          continue;
+        }
         if (batch.length == _maxElements ||
             characters + part.length > _maxCharacters) {
           batches.add(batch);
@@ -175,13 +183,16 @@ class AzureTranslationProvider implements TranslationProvider {
             throw const ProviderFailure('invalid_request');
           }
         }
-        batch.add(_Chunk(segmentIndex: index, text: part));
+        segmentParts.add('');
+        batch.add(
+          _Chunk(segmentIndex: index, partIndex: partIndex, text: part),
+        );
         characters += part.length;
         offset = end;
       }
     }
     if (batch.isNotEmpty) batches.add(batch);
-    return batches;
+    return _Plan(batches: batches, parts: parts);
   }
 
   static bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
@@ -284,8 +295,19 @@ class AzureTranslationProvider implements TranslationProvider {
   }
 }
 
+class _Plan {
+  const new({required this.batches, required this.parts});
+  final List<List<_Chunk>> batches;
+  final List<List<String>> parts;
+}
+
 class _Chunk {
-  const new({required this.segmentIndex, required this.text});
+  const new({
+    required this.segmentIndex,
+    required this.partIndex,
+    required this.text,
+  });
   final int segmentIndex;
+  final int partIndex;
   final String text;
 }

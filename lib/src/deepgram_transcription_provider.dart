@@ -164,15 +164,15 @@ class DeepgramTranscriptionProvider implements TranscriptionProvider {
     final segments = <TranscriptionSegment>[];
 
     void append(Map<String, dynamic> item, String text, {Object? speaker}) {
-      final start = _time(item['start']);
-      final end = _time(item['end']);
-      if (end < start) throw const FormatException();
+      final startSeconds = _seconds(item['start']);
+      final endSeconds = _seconds(item['end']);
+      if (endSeconds < startSeconds) throw const FormatException();
       segments.add(
         TranscriptionSegment(
           id: 'deepgram:$jobId:${segments.length}',
           text: text,
-          start: start,
-          end: end,
+          start: _duration(startSeconds),
+          end: _duration(endSeconds),
           speakerId: _speaker(item['speaker'] ?? speaker),
         ),
       );
@@ -261,7 +261,7 @@ class DeepgramTranscriptionProvider implements TranscriptionProvider {
     return value.toString();
   }
 
-  static Duration _time(Object? value) {
+  static num _seconds(Object? value) {
     // Preserve microseconds across VM and Web without exceeding JS's exact
     // integer range. Check before multiplication or round() can overflow.
     const maxSafeSeconds = 9007199254;
@@ -271,8 +271,10 @@ class DeepgramTranscriptionProvider implements TranscriptionProvider {
         value > maxSafeSeconds) {
       throw const FormatException();
     }
-    return Duration(
-      microseconds: (value * Duration.microsecondsPerSecond).round(),
-    );
+    return value;
   }
+
+  static Duration _duration(num seconds) => Duration(
+    microseconds: (seconds * Duration.microsecondsPerSecond).round(),
+  );
 }

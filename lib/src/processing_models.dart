@@ -150,5 +150,32 @@ class ProviderFailure implements Exception {
   /// The service may already have accepted the job. Reconcile before retrying.
   final bool submissionUnknown;
   @override
-  String toString() => 'ProviderFailure($code)';
+  String toString() {
+    const maxCodeLength = 64;
+    const redactedCode = 'redacted_code';
+    var isSafe = code.isNotEmpty && code.length <= maxCodeLength;
+    var previousWasDot = false;
+    for (var i = 0; isSafe && i < code.length; i++) {
+      final unit = code.codeUnitAt(i);
+      final isAlphaNum =
+          (unit >= 0x30 && unit <= 0x39) ||
+          (unit >= 0x41 && unit <= 0x5A) ||
+          (unit >= 0x61 && unit <= 0x7A);
+      final isSeparator = unit == 0x5F || unit == 0x2D || unit == 0x2E;
+      if (i == 0 || i == code.length - 1) {
+        isSafe = isAlphaNum;
+      } else if (isAlphaNum) {
+        previousWasDot = false;
+      } else if (isSeparator) {
+        if (unit == 0x2E && previousWasDot) {
+          isSafe = false;
+        }
+        previousWasDot = unit == 0x2E;
+      } else {
+        isSafe = false;
+      }
+    }
+    final displayCode = isSafe ? code : redactedCode;
+    return 'ProviderFailure($displayCode)';
+  }
 }

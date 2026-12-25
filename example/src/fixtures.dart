@@ -16,11 +16,52 @@ AudioInput demoAudio() => AudioInput(
 /// A dummy value accepted only by the local fixtures.
 Future<String> demoKey() async => 'offline-demo';
 
-http.Response _json(Object data) => http.Response.bytes(
+const _meetingTranslations = {
+  '我们什么时候发布？': 'When do we launch?',
+  '周五下午。': 'Friday afternoon.',
+};
+
+http.Response _json(Object data, {int statusCode = 200}) => http.Response.bytes(
   utf8.encode(jsonEncode(data)),
-  200,
+  statusCode,
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
+
+http.Response _badRequest(String message) => _json({
+  'error': {'message': message},
+}, statusCode: 400);
+
+http.Response _meetingTranslate(http.Request request) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(utf8.decode(request.bodyBytes));
+  } on FormatException {
+    return _badRequest('Invalid JSON translation request.');
+  }
+  if (decoded is! List<Object?> || decoded.isEmpty) {
+    return _badRequest('Expected a non-empty translation request list.');
+  }
+  final replies = <Map<String, Object?>>[];
+  for (final item in decoded) {
+    if (item is! Map<String, Object?> || item.length != 1) {
+      return _badRequest('Expected objects with only a Text field.');
+    }
+    final text = item['Text'];
+    if (text is! String) {
+      return _badRequest('Expected a string Text field.');
+    }
+    final translated = _meetingTranslations[text];
+    if (translated == null) {
+      return _badRequest('Unsupported demo translation text.');
+    }
+    replies.add({
+      'translations': [
+        {'text': translated, 'to': 'en'},
+      ],
+    });
+  }
+  return _json(replies);
+}
 
 /// Simulate one inline transcription and one batch translation.
 MockClient meetingClient() => MockClient((request) async {
@@ -34,14 +75,7 @@ MockClient meetingClient() => MockClient((request) async {
         ],
       },
     }),
-    ('POST', '/translate') => _json([
-      for (final text in ['When do we launch?', 'Friday afternoon.'])
-        {
-          'translations': [
-            {'text': text, 'to': 'en'},
-          ],
-        },
-    ]),
+    ('POST', '/translate') => _meetingTranslate(request),
     _ => throw StateError('Unexpected meeting request.'),
   };
 });

@@ -172,7 +172,7 @@ class AssemblyAiTranscriptionProvider implements TranscriptionProvider {
       final ambiguous = submitting && (status >= 500 || status == 408);
       throw ProviderFailure(
         'service',
-        retryable: !submitting && status >= 500,
+        retryable: !submitting && (status >= 500 || status == 408),
         submissionUnknown: ambiguous,
       );
     }
